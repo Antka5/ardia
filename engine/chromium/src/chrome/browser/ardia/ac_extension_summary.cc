@@ -91,11 +91,14 @@ developer::Location Location(const Extension& extension,
 
 std::string ActionIconUrl(const gfx::Image& icon) {
   if (icon.IsEmpty()) {
-    return "";
+    return {};
   }
   const gfx::ImageSkiaRep& rep = icon.ToImageSkia()->GetRepresentation(2.0f);
   const auto png = gfx::PNGCodec::EncodeBGRASkBitmap(rep.GetBitmap(), false);
-  return png ? "data:image/png;base64," + base::Base64Encode(*png) : "";
+  if (!png || png->empty()) {
+    return {};
+  }
+  return "data:image/png;base64," + base::Base64Encode(*png);
 }
 
 void FinishIcon(base::OnceCallback<void(base::DictValue)> done,

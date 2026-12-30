@@ -41,7 +41,10 @@ int main() {
   Expect("sets 16 and 32 px", {16, 32}, png + "32", "");
   Expect("sets only 16 px", {16}, png + "16", "");
   Expect("sets no icon", {}, "", png + "40");
-  Expect("sets an icon that can't be encoded", {0}, "", png + "40");
+  gfx::PNGCodec::result = gfx::PNGCodec::Result::kFailure;
+  Expect("encoding fails", {32}, "", png + "40");
+  gfx::PNGCodec::result = gfx::PNGCodec::Result::kEmpty;
+  Expect("encoding returns no bytes", {32}, "", png + "40");
   if (failures) return 1;
   std::puts("extension summary icons passed");
 }

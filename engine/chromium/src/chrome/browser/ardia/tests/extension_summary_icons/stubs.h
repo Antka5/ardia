@@ -1,15 +1,13 @@
 #pragma once
 
 #include <cstdint>
-#include <functional>
-#include <map>
 #include <memory>
 #include <optional>
 #include <string>
-#include <tuple>
 #include <utility>
 #include <vector>
 
+#include "base/functional/bind.h"
 #include "base/values.h"
 
 struct GURL {
@@ -17,42 +15,22 @@ struct GURL {
   const std::string& spec() const { return text; }
 };
 
-struct SkBitmap {
-  int width = 0;
-};
+struct SkBitmap { int width; };
 
 namespace base {
-template <typename Signature>
-struct OnceCallback;
-template <typename... Args>
-struct OnceCallback<void(Args...)> {
-  std::function<void(Args...)> run;
-  template <typename Function>
-  OnceCallback(Function function) : run(std::move(function)) {}
-  void Run(Args... args) && { run(std::move(args)...); }
-};
-template <typename Function, typename... Bound>
-auto BindOnce(Function function, Bound... bound) {
-  auto held = std::make_shared<std::tuple<Bound...>>(std::move(bound)...);
-  return [function, held](auto&&... args) {
-    std::apply([&](Bound&... values) { function(std::move(values)..., std::forward<decltype(args)>(args)...); }, *held);
-  };
-}
 template <typename T>
 struct ConcurrentCallbacks {
-  std::shared_ptr<std::vector<T>> results = std::make_shared<std::vector<T>>();
+  std::vector<T> results;
   OnceCallback<void(T)> CreateCallback() {
-    return [results = results](T value) { results->push_back(std::move(value)); };
+    return [this](T value) { results.push_back(std::move(value)); };
   }
-  void Done(OnceCallback<void(std::vector<T>)> done) && { std::move(done).Run(std::move(*results)); }
+  void Done(OnceCallback<void(std::vector<T>)> done) && { std::move(done).Run(std::move(results)); }
 };
 inline std::string Base64Encode(const std::vector<uint8_t>& bytes) { return std::string(bytes.begin(), bytes.end()); }
 }
 
 namespace gfx {
-struct Size {
-  Size(int, int) {}
-};
+struct Size { int width, height; };
 struct ImageSkiaRep {
   float scale = 0;
   SkBitmap bitmap;
@@ -76,8 +54,11 @@ struct Image {
   const ImageSkia* ToImageSkia() const { return &skia; }
 };
 struct PNGCodec {
+  enum class Result { kSuccess, kFailure, kEmpty };
+  static inline Result result = Result::kSuccess;
   static std::optional<std::vector<uint8_t>> EncodeBGRASkBitmap(const SkBitmap& bitmap, bool) {
-    if (!bitmap.width) return std::nullopt;
+    if (result == Result::kFailure) return std::nullopt;
+    if (result == Result::kEmpty) return std::vector<uint8_t>();
     const std::string text = std::to_string(bitmap.width);
     return std::vector<uint8_t>(text.begin(), text.end());
   }
@@ -106,9 +87,7 @@ struct ExtensionAction {
   const ExtensionIconSet* default_icon() const { return nullptr; }
   gfx::Image GetPlaceholderIconImage() const { return {}; }
 };
-struct Version {
-  std::string GetString() const { return "1.0"; }
-};
+struct Version { std::string GetString() const { return "1.0"; } };
 struct Extension {
   std::string key;
   mutable ExtensionAction action;
@@ -129,9 +108,7 @@ struct ExtensionSet : std::vector<std::shared_ptr<const Extension>> {
 };
 }
 
-struct Profile {
-  extensions::ExtensionSet installed;
-};
+struct Profile { extensions::ExtensionSet installed; };
 
 struct ToolbarActionsModel {
   static ToolbarActionsModel* Get(Profile*) { return nullptr; }
